@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { SITE_URL } from "@/lib/env";
 import { assertPermission } from "@/lib/session";
 import { emailContext, notifyStatus, notifyTemplate } from "@/lib/notify";
 import { EMAIL_TEMPLATE_INFO, defaultTemplate, sendEmail, unknownTokens } from "@/lib/email";
@@ -549,14 +550,11 @@ export async function setInstructorAccess(_prev: ActionState, formData: FormData
   if (!grant) return ok("Sign-in access removed.");
   const { data: person } = await supabase.from("instructors").select("name, email").eq("id", id).maybeSingle();
   if (!person?.email) return ok("Access granted.");
-  const sent = await sendEmail(supabase, result === "invited" ? "role_invite" : "role_granted", {
-    applicationId: null,
-    to: person.email.toLowerCase(),
-    firstName: String(person.name ?? "").split(" ")[0],
-    programName: "",
-    roleLabel: "Instructor",
-    orgName: null,
-  });
+  const firstName = String(person.name ?? "").split(" ")[0];
+  const sent =
+    result === "invited"
+      ? await sendInvite(supabase, { to: person.email.toLowerCase(), firstName, roleLabel: "Instructor", orgName: null })
+      : await sendEmail(supabase, "role_granted", { applicationId: null, to: person.email.toLowerCase(), firstName, programName: "", roleLabel: "Instructor", orgName: null });
   const note = sent.status === "simulated" ? " (Email simulated: Resend isn't connected yet.)" : sent.status === "failed" ? " The email couldn't be sent; see the Email log." : "";
   return ok(
     result === "invited"
@@ -873,17 +871,36 @@ export async function grantRole(_prev: ActionState, formData: FormData): Promise
   // Let the person know: an invitation to register, or a note that their access changed.
   const orgName = org ? (await supabase.from("employer_orgs").select("name").eq("id", org).maybeSingle()).data?.name ?? null : null;
   const { data: profile } = userId ? await supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle() : { data: null };
-  const sent = await sendEmail(supabase, userId ? "role_granted" : "role_invite", {
-    applicationId: null,
-    to: email.toLowerCase(),
-    firstName: (profile?.full_name ?? "").split(" ")[0] ?? "",
-    programName: "",
-    roleLabel: ROLE_LABEL[role],
-    orgName,
-  });
+  const sent = userId
+    ? await sendEmail(supabase, "role_granted", {
+        applicationId: null,
+        to: email.toLowerCase(),
+        firstName: (profile?.full_name ?? "").split(" ")[0] ?? "",
+        programName: "",
+        roleLabel: ROLE_LABEL[role],
+        orgName,
+      })
+    : await sendInvite(supabase, { to: email.toLowerCase(), firstName: "", roleLabel: ROLE_LABEL[role], orgName });
   const emailNote = sent.status === "sent" ? " An email is on its way." : sent.status === "simulated" ? " (Email simulated: Resend isn't connected yet.)" : " The email couldn't be sent; see the Email log.";
   if (!userId) return ok(`${email} has no account yet: invitation sent to register. The ${ROLE_LABEL[role]} role applies automatically when they sign up.${emailNote}`);
   return ok(`Granted ${ROLE_LABEL[role]} to ${email}.${emailNote}`);
+}
+
+/**
+ * Invite someone with no account through Supabase's own invitation email (the "Invite user" template), which is
+ * sent the same way as sign-up and reset emails. The account is created now (pending role grants apply at once)
+ * and the link signs them in to choose a password. Falls back to the site's own email if that isn't possible.
+ */
+async function sendInvite(supabase: SupabaseClient, ctx: { to: string; firstName: string; roleLabel: string; orgName: string | null }) {
+  const admin = createServiceClient();
+  if (admin) {
+    const { error } = await admin.auth.admin.inviteUserByEmail(ctx.to, { redirectTo: `${SITE_URL}/reset-password?welcome=1` });
+    if (!error) {
+      await audit(supabase, "role.invite_email", "user", null, { to: ctx.to.replace(/^(.).*(@.*)$/, "$1***$2"), via: "supabase" });
+      return { status: "sent" as const };
+    }
+  }
+  return sendEmail(supabase, "role_invite", { applicationId: null, to: ctx.to, firstName: ctx.firstName, programName: "", roleLabel: ctx.roleLabel, orgName: ctx.orgName });
 }
 
 /** Which programs a cohort manager covers (they see every cohort in these programs). */

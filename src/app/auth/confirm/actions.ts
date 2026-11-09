@@ -16,5 +16,6 @@ export async function confirmLink(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error) redirect(`/login?error=${type === "recovery" ? "reset_link" : "link"}&next=${encodeURIComponent(next)}`);
-  redirect(type === "recovery" ? "/reset-password" : `/auth/after?next=${encodeURIComponent(next)}`);
+  // Recovery and invitations both land on "choose a password" (an invited person has no password yet).
+  redirect(type === "recovery" ? "/reset-password" : type === "invite" ? "/reset-password?welcome=1" : `/auth/after?next=${encodeURIComponent(next)}`);
 }

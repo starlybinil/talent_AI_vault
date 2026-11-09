@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Alert, Button, Input, Label } from "@/components/ui";
 
-export default function ResetPasswordPage() {
+function ResetPasswordForm() {
   const router = useRouter();
+  const welcome = useSearchParams().get("welcome") === "1";
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -22,7 +23,7 @@ export default function ResetPasswordPage() {
     else router.replace("/auth/after");
   }
   return (
-    <AuthShell title="Choose a new password">
+    <AuthShell title={welcome ? "Welcome to FoundryReady" : "Choose a new password"} subtitle={welcome ? "Choose a password to finish setting up your account." : undefined}>
       <form onSubmit={onSubmit} className="grid gap-4">
         <div>
           <Label htmlFor="password">New password</Label>
@@ -38,5 +39,13 @@ export default function ResetPasswordPage() {
         </Button>
       </form>
     </AuthShell>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <React.Suspense>
+      <ResetPasswordForm />
+    </React.Suspense>
   );
 }
