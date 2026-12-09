@@ -6,11 +6,13 @@ import { can } from "@/lib/rbac";
 import { queueQuery, type QueueFilters } from "@/lib/admin-queries";
 import { bulkAct } from "@/app/admin/actions";
 import { SelectAll } from "@/components/admin/SelectAll";
+import { Pagination } from "@/components/admin/Pagination";
 import { ActionForm, SubmitButton } from "@/components/ui/forms";
 import { Alert, Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui";
 import { EDUCATION_LABEL, STATUSES, STATUS_LABEL, STATUS_TONE, VISA_LABEL, type Status } from "@/lib/workflow";
 import { EDUCATION_LEVELS, VISA_OPTIONS } from "@/lib/validation";
 import { cn, formatDate } from "@/lib/utils";
+import { QUEUE_PAGE_SIZE, pageCount, pageRange, parsePage } from "@/lib/pagination";
 
 export const metadata = { title: "Applications" };
 
@@ -31,23 +33,37 @@ type Row = {
 
 const BOARD: Status[] = ["screening", "exam_invited", "exam_passed", "cohort_selection", "waitlisted", "agreements_pending", "agreements_submitted", "confirmed", "completed", "hired"];
 
-export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<QueueFilters & { view?: string; reset?: string }> }) {
+export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<QueueFilters & { view?: string; reset?: string; page?: string }> }) {
   const sp = await searchParams;
   const session = await requirePermission("admissions.read", "/admin/applications");
   const canManage = can(session.roles, "admissions.manage");
   const supabase = await createClient();
-  const { reset, ...filters } = sp;
-  const { data, error } = await queueQuery(supabase, filters).limit(500);
+  const { reset, page: _page, view: _view, ...filters } = sp; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const requestedPage = parsePage(sp.page);
+  const { from, to } = pageRange(requestedPage);
+  let { data, error, count } = await queueQuery(supabase, filters, undefined, { count: "exact" }).range(from, to);
+  const total = count ?? 0;
+  const totalPages = pageCount(total);
+  const page = Math.min(requestedPage, totalPages);
+  if (page !== requestedPage) {
+    // Page number past the end (e.g. after a filter change shrank the list): show the last page instead.
+    const r = pageRange(page);
+    ({ data, error, count } = await queueQuery(supabase, filters, undefined, { count: "exact" }).range(r.from, r.to));
+  }
   const rows = (data ?? []) as unknown as Row[];
   const view = sp.view === "board" ? "board" : "table";
-  const qs = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== "view" && k !== "reset") as [string, string][]).toString();
+  // Filters only (no view/page), shared by the view toggle, CSV export and pager links.
+  const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => typeof v === "string" && v) as [string, string][]).toString();
+  const pageHref = (p: number) => `?${new URLSearchParams([...new URLSearchParams(qs), ["view", view], ...(p > 1 ? [["page", String(p)]] : [])])}`;
+  const firstShown = total === 0 ? 0 : (page - 1) * QUEUE_PAGE_SIZE + 1;
+  const lastShown = (page - 1) * QUEUE_PAGE_SIZE + rows.length;
 
   return (
     <div>
       <PageHeader
         eyebrow="Admissions"
         title="Application queue"
-        description={`${rows.length} application${rows.length === 1 ? "" : "s"}${rows.length === 500 ? " (showing first 500 — refine filters)" : ""}`}
+        description={`${total} application${total === 1 ? "" : "s"}${totalPages > 1 ? ` · showing ${firstShown}–${lastShown}` : ""}`}
         actions={
           <>
             <div className="flex rounded-full bg-white p-1 shadow-sm">
@@ -212,6 +228,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           </div>
         </ActionForm>
       )}
+      <Pagination page={page} totalPages={totalPages} hrefFor={pageHref} />
       {!canManage && <p className="mt-4 text-xs text-ink/50">Read-only view — workflow actions require the program admin role.</p>}
     </div>
   );
