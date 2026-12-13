@@ -5,7 +5,16 @@ import type { Session } from "@/lib/session";
 import { ROLE_LABEL, homeFor, isStaff } from "@/lib/rbac";
 
 /** Top bar shared by the applicant portal, employer portal and admin console. */
-export function AppHeader({ session, area }: { session: Session; area: "portal" | "employer" | "admin" | "cohorts" | "teach" }) {
+export function AppHeader({
+  session,
+  area,
+  screeningHold = false,
+}: {
+  session: Session;
+  area: "portal" | "employer" | "admin" | "cohorts" | "teach";
+  /** Applicant still in screening: the Practice Lab stays closed. */
+  screeningHold?: boolean;
+}) {
   const switchers: Array<{ href: string; label: string }> = [];
   if (area !== "admin" && isStaff(session.roles)) switchers.push({ href: "/admin", label: "Admin console" });
   if (area !== "teach" && session.roles.includes("instructor")) switchers.push({ href: "/teach", label: "Teaching" });
@@ -33,7 +42,7 @@ export function AppHeader({ session, area }: { session: Session; area: "portal" 
             <p className="text-sm font-bold">{session.fullName || session.email}</p>
             {primaryRole && <p className="text-xs text-white/50">{ROLE_LABEL[primaryRole]}</p>}
           </div>
-          {area === "portal" && (
+          {area === "portal" && !screeningHold && (
             <Link
               href="/portal/practice"
               className="flex h-10 items-center gap-2 rounded-full border border-white/20 px-3 text-sm font-bold hover:border-gold hover:text-gold"

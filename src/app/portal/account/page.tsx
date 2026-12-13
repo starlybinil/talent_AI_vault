@@ -6,6 +6,7 @@ import { Alert, Card, PageHeader } from "@/components/ui";
 import { DeleteAccountForm } from "@/components/portal/DeleteAccountForm";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { formatDate } from "@/lib/utils";
+import { isScreeningHold, type Status } from "@/lib/workflow";
 
 export const metadata = { title: "Account settings" };
 
@@ -14,11 +15,13 @@ export default async function AccountPage() {
   const supabase = await createClient();
   const [{ data: profile }, { data: apps }] = await Promise.all([
     supabase.from("profiles").select("created_at").eq("id", session.userId).maybeSingle(),
-    supabase.from("applications").select("id, cohort_enrollments(status)").eq("user_id", session.userId),
+    supabase.from("applications").select("id, status, cohort_enrollments(status)").eq("user_id", session.userId),
   ]);
   const hasSeat = (apps ?? []).some((a) =>
     ((a.cohort_enrollments ?? []) as Array<{ status: string }>).some((e) => e.status === "registered" || e.status === "waitlisted"),
   );
+  // The withdraw link points at the first application; it can't be withdrawn by the applicant while in screening.
+  const onHold = !!apps?.[0] && isScreeningHold(apps[0].status as Status);
   const staff = session.roles.some((r) => r !== "applicant");
 
   return (
@@ -83,6 +86,7 @@ export default async function AccountPage() {
                 <li>• Your resume, signatures and signed agreements are deleted.</li>
                 <li>• Your sign-in is removed. You can register again later with the same email.</li>
               </ul>
+              {!onHold && (
               <p className="mb-6 text-sm text-ink/60">
                 Only want to stop this program? You can{" "}
                 {apps && apps.length > 0 ? (
@@ -94,6 +98,7 @@ export default async function AccountPage() {
                 )}{" "}
                 instead and keep your account.
               </p>
+              )}
               <DeleteAccountForm email={session.email} hasSeat={hasSeat} />
             </>
           )}

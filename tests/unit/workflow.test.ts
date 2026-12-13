@@ -10,6 +10,8 @@ import {
   canReset,
   PLACEMENT_STATUSES,
   notSelectedReasons,
+  isScreeningHold,
+  onScreeningHold,
 } from "@/lib/workflow";
 
 describe("workflow transitions", () => {
@@ -143,5 +145,23 @@ describe("not-selected reasons", () => {
     expect(reasons).toContain("Did not meet key program requirements, as determined by initial screening by TSMC Arizona.");
     expect(reasons.some((r) => r.includes("minimum age"))).toBe(true);
     expect(notSelectedReasons(null).join(" ")).not.toContain("{employer}");
+  });
+});
+
+describe("screening hold", () => {
+  it("applies while the application is submitted or in screening", () => {
+    expect(isScreeningHold("submitted")).toBe(true);
+    expect(isScreeningHold("screening")).toBe(true);
+    expect(isScreeningHold("screening_passed")).toBe(false);
+    expect(isScreeningHold("exam_invited")).toBe(false);
+  });
+
+  it("holds the account until any application moves past screening", () => {
+    expect(onScreeningHold([])).toBe(false);
+    expect(onScreeningHold(["screening"])).toBe(true);
+    expect(onScreeningHold(["screening", "withdrawn", "not_selected"])).toBe(true);
+    expect(onScreeningHold(["screening", "exam_invited"])).toBe(false);
+    expect(onScreeningHold(["screening", "confirmed"])).toBe(false);
+    expect(onScreeningHold(["withdrawn"])).toBe(false);
   });
 });

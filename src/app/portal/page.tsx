@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/session";
 import { StatusTracker } from "@/components/portal/StatusTracker";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
-import { PRE_ASSESSMENT_STATUSES, STATUS_LABEL, STATUS_TONE, applicantNextAction, type Status } from "@/lib/workflow";
+import { PRE_ASSESSMENT_STATUSES, STATUS_LABEL, STATUS_TONE, applicantNextAction, isScreeningHold, onScreeningHold, type Status } from "@/lib/workflow";
 import { PracticePromo } from "@/components/practice/PracticePromo";
 import { formatDate } from "@/lib/utils";
 
@@ -26,6 +26,8 @@ export default async function PortalHome() {
     (apps ?? []).filter((a) => a.status !== "withdrawn").map((a) => (Array.isArray(a.programs) ? a.programs[0] : a.programs)?.slug),
   );
   const available = (programs ?? []).filter((p) => !applied.has(p.slug));
+  // In screening: only their submitted application and admissions' messages (no Practice Lab, no new applications).
+  const onHold = onScreeningHold((apps ?? []).map((a) => a.status as Status));
   const firstName = session.fullName?.split(" ")[0];
 
   return (
@@ -65,6 +67,37 @@ export default async function PortalHome() {
             const program = Array.isArray(a.programs) ? a.programs[0] : a.programs;
             const status = a.status as Status;
             const next = applicantNextAction(status);
+            if (isScreeningHold(status))
+              return (
+                <Card key={a.id} className="p-0">
+                  <div className="flex flex-col gap-3 border-b border-ink/10 p-6 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-widest text-maroon">Applied {formatDate(a.submitted_at)}</p>
+                      <h2 className="mt-1 text-xl font-black text-ink">{program?.name}</h2>
+                    </div>
+                    <Badge tone={STATUS_TONE[status]} className="self-start text-sm">
+                      {STATUS_LABEL[status]}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
+                    <div>
+                      <p className="font-black text-ink">Admissions is reviewing your application</p>
+                      <p className="text-sm text-ink/60">
+                        We&apos;ll email you when there&apos;s an update. Until then you can view the application you submitted and read or reply to
+                        messages from admissions.
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <ButtonLink href={`/portal/applications/${a.id}?tab=messages`} variant="dark">
+                        Messages
+                      </ButtonLink>
+                      <ButtonLink href={`/portal/applications/${a.id}?tab=details`} variant="outline">
+                        My application
+                      </ButtonLink>
+                    </div>
+                  </div>
+                </Card>
+              );
             return (
               <Card key={a.id} className="p-0">
                 <div className="flex flex-col gap-3 border-b border-ink/10 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -95,8 +128,8 @@ export default async function PortalHome() {
               </Card>
             );
           })}
-          {(apps ?? []).some((a) => PRE_ASSESSMENT_STATUSES.includes(a.status as Status)) && <PracticePromo />}
-          {available.length > 0 && (
+          {!onHold && (apps ?? []).some((a) => PRE_ASSESSMENT_STATUSES.includes(a.status as Status)) && <PracticePromo />}
+          {!onHold && available.length > 0 && (
             <p className="text-sm text-ink/60">
               Interested in more?{" "}
               {available.map((p) => (

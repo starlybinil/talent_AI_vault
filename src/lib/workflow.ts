@@ -157,6 +157,30 @@ export function stageStates(status: Status): Array<"done" | "current" | "blocked
 /** Waiting for screening or the assessment: the best time to use the Practice Lab. */
 export const PRE_ASSESSMENT_STATUSES: readonly Status[] = ["submitted", "screening", "screening_passed", "exam_invited"];
 
+/**
+ * Screening hold: until admissions passes screening, the applicant may only read their submitted application and
+ * the messages admissions sends them (and reply). Every other portal feature stays closed. Mirrors
+ * public.applicant_on_screening_hold() in supabase/migrations — keep them in sync.
+ */
+export const SCREENING_HOLD_STATUSES: readonly Status[] = ["submitted", "screening"];
+
+export function isScreeningHold(status: Status): boolean {
+  return SCREENING_HOLD_STATUSES.includes(status);
+}
+
+/** Statuses that don't count toward an applicant's progress (closed applications). */
+const CLOSED_STATUSES: readonly Status[] = ["withdrawn", "not_selected", "exam_failed"];
+
+/**
+ * Account-wide hold for portal-wide features (Practice Lab, applying to another program): the applicant has an
+ * application in screening and none that admissions has moved past screening.
+ */
+export function onScreeningHold(statuses: readonly Status[]): boolean {
+  return (
+    statuses.some(isScreeningHold) && !statuses.some((s) => !isScreeningHold(s) && !CLOSED_STATUSES.includes(s))
+  );
+}
+
 /** Statuses reached after the trainee finishes the program. */
 export const OUTCOME_STATUSES: readonly Status[] = ["completed", "hired"];
 
