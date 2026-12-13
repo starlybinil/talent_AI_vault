@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/session";
 import { getFlags } from "@/lib/data";
+import { applicantOnScreeningHold } from "@/lib/screening-hold";
 import { ApplicationForm } from "@/components/portal/ApplicationForm";
 import { Alert } from "@/components/ui";
 
@@ -22,6 +23,8 @@ export default async function ApplyPage({ params }: { params: Promise<{ slug: st
     .neq("status", "withdrawn")
     .maybeSingle();
   if (existing) redirect(`/portal/applications/${existing.id}`);
+  // No applications to other programs while one is still in screening.
+  if (await applicantOnScreeningHold(supabase, session.userId)) redirect("/portal");
 
   const flags = await getFlags();
   if (!program.active || flags.applications_open === false) {

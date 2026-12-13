@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Brain, Keyboard, Lock, MessagesSquare, Wrench } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { applicantOnScreeningHold } from "@/lib/screening-hold";
 import { ButtonLink, PageHeader } from "@/components/ui";
 import { TypingTest } from "@/components/practice/TypingTest";
 import { CognitiveTest } from "@/components/practice/CognitiveTest";
@@ -26,6 +28,8 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
   const { activity: requested } = await searchParams;
   const activity: Activity = requested && requested in ACTIVITIES ? (requested as Activity) : "cognitive";
   const supabase = await createClient();
+  // Closed until admissions passes screening.
+  if (await applicantOnScreeningHold(supabase, session.userId)) redirect("/portal");
   const [{ count: applications }, { data }] = await Promise.all([
     supabase.from("applications").select("id", { count: "exact", head: true }).eq("user_id", session.userId),
     supabase.from("practice_attempts").select("id, activity, score, accuracy, created_at, details").order("created_at", { ascending: false }).limit(200),

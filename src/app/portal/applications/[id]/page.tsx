@@ -35,6 +35,7 @@ import {
   canChangeCohort,
   isTrainee,
   PRE_ASSESSMENT_STATUSES,
+  isScreeningHold,
   type Status,
 } from "@/lib/workflow";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
@@ -49,6 +50,9 @@ const TABS = [
   { key: "messages", label: "Messages" },
   { key: "details", label: "My application" },
 ] as const;
+
+/** The only sections open while the application is in screening. */
+const HOLD_TABS: ReadonlyArray<(typeof TABS)[number]["key"]> = ["details", "messages"];
 
 export default async function ApplicationPage({
   params,
@@ -74,7 +78,10 @@ export default async function ApplicationPage({
   const program = Array.isArray(app.programs) ? app.programs[0] : app.programs;
   // Cohorts and agreements used to be separate tabs; old links (emails) land on Enrollment.
   const requested = sp.tab === "cohorts" || sp.tab === "agreements" ? "enrollment" : sp.tab;
-  const tab = TABS.some((t) => t.key === requested) && (requested !== "program" || isTrainee(status as Status)) ? requested! : "overview";
+  // In screening the applicant sees only the application they submitted and admissions' messages (read and reply).
+  const hold = isScreeningHold(status);
+  const visibleTabs = TABS.filter((t) => (hold ? HOLD_TABS.includes(t.key) : t.key !== "program" || isTrainee(status)));
+  const tab = visibleTabs.some((t) => t.key === requested) ? requested! : hold ? "details" : "overview";
 
   const [{ data: events }, { data: messages }, { data: enrollments }, { data: prefs }, { data: templates }, { data: signatures }, cohortsRes] =
     await Promise.all([
@@ -213,9 +220,19 @@ export default async function ApplicationPage({
             </Badge>
           </div>
         </div>
-        <div className="p-6 sm:p-8">
-          <StatusTracker status={status} />
-        </div>
+        {hold ? (
+          <div className="p-6 sm:p-8">
+            <p className="font-black text-ink">Admissions is reviewing your application</p>
+            <p className="mt-1 text-sm text-ink/60">
+              We&apos;ll email you when there&apos;s an update. Until then you can view the application you submitted (it can&apos;t be changed) and
+              read or reply to messages from admissions.
+            </p>
+          </div>
+        ) : (
+          <div className="p-6 sm:p-8">
+            <StatusTracker status={status} />
+          </div>
+        )}
       </Card>
 
       {checkinOpen && !checkinOpen.checked_in && (
@@ -228,7 +245,7 @@ export default async function ApplicationPage({
         </Card>
       )}
       <nav className="mt-6 flex gap-1 overflow-x-auto rounded-2xl bg-white p-1.5 shadow-sm" aria-label="Application sections">
-        {TABS.filter((t) => t.key !== "program" || isTrainee(status)).map((t) => (
+        {visibleTabs.map((t) => (
           <Link
             key={t.key}
             href={`?tab=${t.key}`}
@@ -239,7 +256,7 @@ export default async function ApplicationPage({
             )}
           >
             {t.label}
-            {t.key === next.tab && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-gold align-middle" aria-label="action needed" />}
+            {!hold && t.key === next.tab && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-gold align-middle" aria-label="action needed" />}
           </Link>
         ))}
       </nav>
@@ -628,7 +645,7 @@ export default async function ApplicationPage({
                 </ActionForm>
               </div>
             )}
-            {canWithdraw(status) && (
+            {canWithdraw(status) && !hold && (
               <div id="withdraw" className="mt-6 scroll-mt-24 rounded-2xl border border-red-200 bg-red-50/50 p-5">
                 <p className="font-bold text-ink">{canChangeCohort(status) ? "Option 2 · " : ""}Withdraw my entire application</p>
                 <p className="mt-1 text-sm text-ink/70">

@@ -44,7 +44,9 @@ Built with Next.js 15 (App Router, Server Actions), Tailwind CSS 4, Framer Motio
    1. **Schedule video call to verify information**: emails a scheduling link (default set on the program as the *verification call scheduling link*).
    2. **Verified & send employer application link**: after the call, emails the employer's (e.g. TSMC Arizona) application link (program default: *employer application link*).
    3. **Pass screening & send assessment**: only available once verified.
-   **Not selected** is available at any point. The checklist on the application page shows which steps are done; the applicant's portal shows the scheduling or application link as their next step.
+   **Not selected** is available at any point. The checklist on the application page shows which steps are done.
+
+   **Screening hold.** While an application is submitted or in screening, the applicant's portal shows only the application they submitted (read-only) and their messages with admissions (read and reply). Every other section (status tracker, assessment, enrollment, Practice Lab, applying to another program, withdrawing) opens once admissions passes screening. The scheduling and employer application links reach the applicant only through the screening emails. Enforced in the pages and in the database (`applicant_on_screening_hold()`, the `practice_attempts` insert policy, `applicant_withdraw`, `submit_application`).
 2. **Assessment.** Record passed / not passed, or send a reminder.
 3. **Acceptance.** A passed assessment waits for **Accept into program & open enrollment**, which emails the applicant to enroll.
 4. **Enrollment decision.** The applicant ranks up to 3 cohorts and signs agreements; they hold a seat in their highest choice with space. Admissions sees the choices with live seats, can **move** them to any other cohort in their list, and **accepts** them into the held cohort once agreements are signed (this confirms enrollment).
