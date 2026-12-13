@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Brain, Keyboard, Lock, MessagesSquare, Wrench } 
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/session";
 import { ButtonLink, PageHeader } from "@/components/ui";
+import { FutureFabHeroesPromo } from "@/components/practice/FutureFabHeroesPromo";
 import { TypingTest } from "@/components/practice/TypingTest";
 import { CognitiveTest } from "@/components/practice/CognitiveTest";
 import { JudgementTest } from "@/components/practice/JudgementTest";
@@ -153,6 +154,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Pro
               affect your application. This isn&apos;t the official TestGorilla assessment.
             </p>
           </div>
+          <FutureFabHeroesPromo compact />
         </aside>
       </div>
     </div>

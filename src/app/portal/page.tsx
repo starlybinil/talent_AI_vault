@@ -6,6 +6,7 @@ import { StatusTracker } from "@/components/portal/StatusTracker";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { PRE_ASSESSMENT_STATUSES, STATUS_LABEL, STATUS_TONE, applicantNextAction, isScreeningHold, onScreeningHold, type Status } from "@/lib/workflow";
 import { PracticePromo } from "@/components/practice/PracticePromo";
+import { FutureFabHeroesPromo } from "@/components/practice/FutureFabHeroesPromo";
 import { formatDate } from "@/lib/utils";
 
 export const metadata = { title: "My applications" };
@@ -41,26 +42,29 @@ export default async function PortalHome() {
       />
 
       {(apps ?? []).length === 0 ? (
-        <Card className="overflow-hidden p-0">
-          <div className="bg-gradient-to-br from-maroon to-maroon-900 p-8 text-white sm:p-10">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Get started</p>
-            <h2 className="mt-2 text-3xl font-black">You haven&apos;t applied yet</h2>
-            <p className="mt-2 max-w-xl text-white/75">The application takes about 5 minutes. Have your resume ready.</p>
-          </div>
-          <div className="grid gap-4 p-6 sm:p-8">
-            {available.map((p) => (
-              <div key={p.slug} className="flex flex-col justify-between gap-4 rounded-2xl border border-ink/10 p-5 sm:flex-row sm:items-center">
-                <div>
-                  <p className="font-black text-ink">{p.name}</p>
-                  <p className="text-sm text-ink/60">{p.tagline}</p>
+        <div className="grid gap-6">
+          <Card className="overflow-hidden p-0">
+            <div className="bg-gradient-to-br from-maroon to-maroon-900 p-8 text-white sm:p-10">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Get started</p>
+              <h2 className="mt-2 text-3xl font-black">You haven&apos;t applied yet</h2>
+              <p className="mt-2 max-w-xl text-white/75">The application takes about 5 minutes. Have your resume ready.</p>
+            </div>
+            <div className="grid gap-4 p-6 sm:p-8">
+              {available.map((p) => (
+                <div key={p.slug} className="flex flex-col justify-between gap-4 rounded-2xl border border-ink/10 p-5 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="font-black text-ink">{p.name}</p>
+                    <p className="text-sm text-ink/60">{p.tagline}</p>
+                  </div>
+                  <ButtonLink href={`/portal/apply/${p.slug}`}>
+                    Start application <ArrowRight className="h-4 w-4" />
+                  </ButtonLink>
                 </div>
-                <ButtonLink href={`/portal/apply/${p.slug}`}>
-                  Start application <ArrowRight className="h-4 w-4" />
-                </ButtonLink>
-              </div>
-            ))}
-          </div>
-        </Card>
+              ))}
+            </div>
+          </Card>
+          <FutureFabHeroesPromo />
+        </div>
       ) : (
         <div className="grid gap-6">
           {(apps ?? []).map((a) => {
@@ -129,6 +133,7 @@ export default async function PortalHome() {
             );
           })}
           {(apps ?? []).some((a) => PRE_ASSESSMENT_STATUSES.includes(a.status as Status)) && <PracticePromo />}
+          <FutureFabHeroesPromo />
           {!onHold && available.length > 0 && (
             <p className="text-sm text-ink/60">
               Interested in more?{" "}
