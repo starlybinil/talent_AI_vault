@@ -14,7 +14,6 @@ import { errorMessage } from "@/lib/utils";
 import { STATUS_LABEL } from "@/lib/workflow";
 import { buildSignedAgreementPdf } from "@/lib/pdf";
 import { audit, clientIp } from "@/lib/audit";
-import { applicantOnScreeningHold } from "@/lib/screening-hold";
 
 export type SubmitApplicationResult = { error?: string; fieldErrors?: Record<string, string> };
 
@@ -283,8 +282,6 @@ export async function savePracticeAttempt(input: unknown): Promise<{ ok: boolean
   if (!parsed.success) return { ok: false };
   const v = parsed.data;
   const supabase = await createClient();
-  // Closed until admissions passes screening (also enforced by RLS on practice_attempts).
-  if (await applicantOnScreeningHold(supabase, session.userId)) return { ok: false };
   const { data: prev } = await supabase
     .from("practice_attempts")
     .select("score")
