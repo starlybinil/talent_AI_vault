@@ -26,7 +26,7 @@ export default async function PortalHome() {
     (apps ?? []).filter((a) => a.status !== "withdrawn").map((a) => (Array.isArray(a.programs) ? a.programs[0] : a.programs)?.slug),
   );
   const available = (programs ?? []).filter((p) => !applied.has(p.slug));
-  // In screening: only their submitted application and admissions' messages (no Practice Lab, no new applications).
+  // In screening: their submitted application, admissions' messages and the Practice Lab (no new applications).
   const onHold = onScreeningHold((apps ?? []).map((a) => a.status as Status));
   const firstName = session.fullName?.split(" ")[0];
 
@@ -83,8 +83,8 @@ export default async function PortalHome() {
                     <div>
                       <p className="font-black text-ink">Admissions is reviewing your application</p>
                       <p className="text-sm text-ink/60">
-                        We&apos;ll email you when there&apos;s an update. Until then you can view the application you submitted and read or reply to
-                        messages from admissions.
+                        We&apos;ll email you when there&apos;s an update. Until then you can view the application you submitted, read or reply to
+                        messages from admissions, and practice for the assessment in the Practice Lab.
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
@@ -128,7 +128,7 @@ export default async function PortalHome() {
               </Card>
             );
           })}
-          {!onHold && (apps ?? []).some((a) => PRE_ASSESSMENT_STATUSES.includes(a.status as Status)) && <PracticePromo />}
+          {(apps ?? []).some((a) => PRE_ASSESSMENT_STATUSES.includes(a.status as Status)) && <PracticePromo />}
           {!onHold && available.length > 0 && (
             <p className="text-sm text-ink/60">
               Interested in more?{" "}

@@ -224,9 +224,12 @@ export default async function ApplicationPage({
           <div className="p-6 sm:p-8">
             <p className="font-black text-ink">Admissions is reviewing your application</p>
             <p className="mt-1 text-sm text-ink/60">
-              We&apos;ll email you when there&apos;s an update. Until then you can view the application you submitted (it can&apos;t be changed) and
-              read or reply to messages from admissions.
+              We&apos;ll email you when there&apos;s an update. Until then you can view the application you submitted (it can&apos;t be changed),
+              read or reply to messages from admissions, and get ready for the assessment in the Practice Lab.
             </p>
+            <ButtonLink href="/portal/practice" variant="gold" size="sm" className="mt-4">
+              Open the Practice Lab
+            </ButtonLink>
           </div>
         ) : (
           <div className="p-6 sm:p-8">

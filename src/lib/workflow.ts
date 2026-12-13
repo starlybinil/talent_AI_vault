@@ -158,8 +158,8 @@ export function stageStates(status: Status): Array<"done" | "current" | "blocked
 export const PRE_ASSESSMENT_STATUSES: readonly Status[] = ["submitted", "screening", "screening_passed", "exam_invited"];
 
 /**
- * Screening hold: until admissions passes screening, the applicant may only read their submitted application and
- * the messages admissions sends them (and reply). Every other portal feature stays closed. Mirrors
+ * Screening hold: until admissions passes screening, the applicant may only read their submitted application, read
+ * and reply to admissions' messages, and use the Practice Lab. Every other portal feature stays closed. Mirrors
  * public.applicant_on_screening_hold() in supabase/migrations — keep them in sync.
  */
 export const SCREENING_HOLD_STATUSES: readonly Status[] = ["submitted", "screening"];
@@ -172,7 +172,7 @@ export function isScreeningHold(status: Status): boolean {
 const CLOSED_STATUSES: readonly Status[] = ["withdrawn", "not_selected", "exam_failed"];
 
 /**
- * Account-wide hold for portal-wide features (Practice Lab, applying to another program): the applicant has an
+ * Account-wide hold for portal-wide features (applying to another program): the applicant has an
  * application in screening and none that admissions has moved past screening.
  */
 export function onScreeningHold(statuses: readonly Status[]): boolean {
