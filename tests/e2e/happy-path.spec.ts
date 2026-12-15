@@ -91,15 +91,15 @@ test("admissions screens, invites, records a passing assessment and accepts", as
   await page.getByLabel("Scheduling link").fill("https://calendly.com/foundryready/verify");
   await page.getByRole("button", { name: "1. Schedule video call to verify information" }).click();
   await page.waitForURL(/[?&]done=/);
-  // Step 2: verified, send the employer application link.
+  // Step 2: verified, send the employer application and TestGorilla links together.
   await page.goto(applicationPath);
   await page.getByLabel(/application link/).fill("https://careers.example.com/apply");
+  await page.getByLabel("TestGorilla link").fill("https://app.testgorilla.com/s/demo");
   page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: /^2\. Verified and Send/ }).click();
+  await page.getByRole("button", { name: /^2\. Verified: send/ }).click();
   await page.getByRole("button", { name: /^(Yes, continue|Confirm)$/ }).click().catch(() => {});
   await page.waitForURL(/[?&]done=/);
-  // Step 3.
-  await adminOp(page, applicationPath, "3. Pass screening & send assessment");
+  await expect(page.getByText("Assessment invited").first()).toBeVisible();
   await adminOp(page, applicationPath, "Record: passed (TSMC Arizona verified)");
   await expect(page.getByText("Assessment passed").first()).toBeVisible();
   await adminOp(page, applicationPath, "Accept into program & open enrollment");

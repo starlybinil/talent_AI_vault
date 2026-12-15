@@ -364,6 +364,7 @@ export type EmailTemplate =
   | "missed_session"
   | "verification_invite"
   | "employer_application"
+  | "verified_links"
   | "status_update";
 
 export const EMAIL_FOR_STATUS: Partial<Record<Status, EmailTemplate>> = {

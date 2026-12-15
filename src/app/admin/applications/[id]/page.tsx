@@ -31,7 +31,7 @@ type Op = {
   link?: { label: string; value: string; placeholder: string; hint?: string };
 };
 
-/** Where an application is within screening: 1 verification call, 2 verified + employer application, 3 assessment. */
+/** Where an application is within screening: 1 verification call, 2 verified + employer application and assessment links. */
 type Screening = {
   invitedAt: string | null;
   verifiedAt: string | null;
@@ -53,7 +53,7 @@ function opsFor(status: Status, employer: string | null, applicantName: string, 
       ops.push({ op: "start_screening", label: "Start screening", variant: "dark" });
       break;
     case "screening":
-      // Screening runs in order: verification call, then verified + employer application, then the assessment.
+      // Screening runs in order: verification call, then verified + employer application and assessment links together.
       if (!sc.verifiedAt) {
         ops.push({
           op: "verification_invite",
@@ -64,13 +64,15 @@ function opsFor(status: Status, employer: string | null, applicantName: string, 
       }
       if (sc.invitedAt && !sc.verifiedAt) {
         ops.push({
-          op: "verify_and_send_application",
-          label: `2. Verified and Send ${employerShort(employer)} App Link`,
-          confirm: `Confirm you've verified ${applicantName}'s information on the video call? They'll be emailed the ${employer ?? "employer"} application link.`,
+          op: "verify_and_send_links",
+          label: `2. Verified: send ${employerShort(employer)} application & TestGorilla links`,
+          confirm: `Confirm you've verified ${applicantName}'s information on the video call? They'll pass screening and get one email with both the ${employer ?? "employer"} application link and the TestGorilla assessment link. Both links also appear in their portal.`,
           link: { label: `${employer ?? "Employer"} application link`, value: sc.applicationUrl, placeholder: "https://…" },
+          needsUrl: true,
         });
       }
-      if (sc.verifiedAt) ops.push({ op: "pass_and_invite", label: "3. Pass screening & send assessment", needsUrl: true });
+      // Verified under the old three-step flow, before the assessment went out: finish with the assessment.
+      if (sc.verifiedAt) ops.push({ op: "pass_and_invite", label: "Pass screening & send assessment", needsUrl: true });
       ops.push({ op: "not_selected", label: "Not selected", variant: "outline", confirm: "Mark this applicant as not selected? They'll be emailed that a decision was made; the reason is visible only in their portal." });
       break;
     case "screening_passed":
@@ -110,7 +112,7 @@ function opsFor(status: Status, employer: string | null, applicantName: string, 
 /** Confirmation shown after a workflow step (the action redirects back with ?done=<op>). */
 const DONE_MESSAGE: Record<string, string> = {
   verification_invite: "Step 1 done: the verification call invite was emailed. After the call, use step 2 below.",
-  verify_and_send_application: "Step 2 done: verified, and the employer application link was emailed.",
+  verify_and_send_links: "Step 2 done: verified and passed screening. The employer application and TestGorilla links were emailed together and are in the applicant's portal.",
   pass_and_invite: "Screening passed: the assessment invite was emailed.",
   send_invite: "Assessment invite emailed.",
   send_reminder: "Assessment reminder emailed.",
@@ -417,11 +419,18 @@ export default async function AdminApplicationPage({
               <div className="mt-5 space-y-4">
                 {(status === "screening" || status === "submitted") && (
                   <ol className="grid gap-1.5 rounded-2xl bg-mist p-4 text-sm">
-                    {[
-                      ["Verification call invite sent", screening.invitedAt],
-                      ["Information verified & employer application sent", screening.verifiedAt],
-                      ["Passed screening & assessment sent", null],
-                    ].map(([label, at], i) => (
+                    {(screening.verifiedAt
+                      ? [
+                          // Verified under the old three-step flow: the assessment hasn't gone out yet.
+                          ["Verification call invite sent", screening.invitedAt],
+                          ["Information verified & employer application sent", screening.verifiedAt],
+                          ["Passed screening & assessment sent", null],
+                        ]
+                      : [
+                          ["Verification call invite sent", screening.invitedAt],
+                          [`Verified: ${program?.employer_partner ?? "employer"} application & TestGorilla links sent`, null],
+                        ]
+                    ).map(([label, at], i) => (
                       <li key={i} className={`flex items-center gap-2 ${at ? "font-bold text-emerald-800" : "text-ink/60"}`}>
                         <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${at ? "bg-emerald-600 text-white" : "bg-white text-ink/50 ring-1 ring-ink/15"}`}>
                           {at ? <Check className="h-3 w-3" strokeWidth={3} aria-hidden /> : i + 1}
