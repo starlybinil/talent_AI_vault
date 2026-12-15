@@ -113,7 +113,7 @@ export default async function ApplicationPage({
       sentLinks.push({
         key: "verification",
         title: "Schedule your verification call",
-        body: "Book a short video call so admissions can verify your information. Have a photo ID and proof of education ready.",
+        body: "Book a short video call so admissions can verify the information in your application. Have a photo ID and proof of work authorization (US passport, Green card, or other documents) ready. Refer to the email we sent you.",
         href: app.verification_url,
         cta: "Schedule my call",
         sentAt: app.verification_invited_at,
