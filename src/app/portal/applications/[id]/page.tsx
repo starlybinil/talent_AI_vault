@@ -13,7 +13,7 @@ import { requireSession } from "@/lib/session";
 import { ScreeningActionBox, StatusTracker } from "@/components/portal/StatusTracker";
 import { Timeline, type TimelineEvent } from "@/components/portal/Timeline";
 import { CohortPicker } from "@/components/portal/CohortPicker";
-import { MarkExamComplete } from "@/components/portal/ExamActions";
+import { MarkStepComplete } from "@/components/portal/ExamActions";
 import { SignaturePad } from "@/components/portal/SignaturePad";
 import { MessageThread, type Message } from "@/components/portal/MessageThread";
 import { CohortDetails } from "@/components/program/CohortCard";
@@ -101,6 +101,9 @@ export default async function ApplicationPage({
   const baseNext = applicantNextAction(status);
   /** "TSMC-Arizona" → "TSMC". */
   const employerShort = (program?.employer_partner ?? "Employer").replace(/[\s-]+Arizona$/i, "").trim() || "Employer";
+  // The employer application can be marked complete while the applicant is between screening and enrollment.
+  const employerOpen =
+    !!app.employer_application_sent_at && ["screening", "screening_passed", "exam_invited", "exam_passed"].includes(status);
   // Screening: once admissions sends a link (verification call, or the employer application under the old flow),
   // that is the applicant's next step, shown with the progress tracker even during the screening hold.
   const screeningNext = screeningAction(app as ScreeningLinks, program?.employer_partner);
@@ -349,7 +352,6 @@ export default async function ApplicationPage({
                       Open my assessment <ExternalLink className="h-4 w-4" />
                     </ButtonLink>
                   )}
-                  <MarkExamComplete applicationId={app.id} done={!!app.exam_self_reported_at} />
                   <p className="text-sm text-ink/60">
                     Want to warm up first?{" "}
                     <Link href="/portal/practice" className="font-bold text-maroon hover:underline">
@@ -379,6 +381,23 @@ export default async function ApplicationPage({
                 <ButtonLink href={app.employer_application_url} target="_blank" rel="noopener noreferrer" size="lg" className="mt-5">
                   Open the application <ExternalLink className="h-4 w-4" />
                 </ButtonLink>
+              </Card>
+            )}
+            {(status === "exam_invited" || employerOpen) && (
+              <Card>
+                <h2 className="text-lg font-black">Mark as complete</h2>
+                <p className="mt-1 text-sm text-ink/60">When you&apos;ve finished a step, let admissions know here.</p>
+                <div className="mt-4 grid gap-3">
+                  {status === "exam_invited" && <MarkStepComplete applicationId={app.id} step="exam" done={!!app.exam_self_reported_at} />}
+                  {employerOpen && (
+                    <MarkStepComplete
+                      applicationId={app.id}
+                      step="employer"
+                      done={!!app.employer_application_self_reported_at}
+                      label={`I\u2019ve completed the ${employerShort} employment application`}
+                    />
+                  )}
+                </div>
               </Card>
             )}
           </div>

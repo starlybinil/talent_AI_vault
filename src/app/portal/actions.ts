@@ -69,6 +69,14 @@ export async function markExamComplete(appId: string): Promise<ActionState> {
   return ok("Thanks! We'll let you know as soon as your result has been reviewed.");
 }
 
+export async function markEmployerApplicationComplete(appId: string): Promise<ActionState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("applicant_mark_employer_application_completed", { p_app: appId });
+  if (error) return fail(errorMessage(error));
+  revalidatePath(`/portal/applications/${appId}`);
+  return ok("Thanks! Admissions can see that you've submitted it.");
+}
+
 export async function submitCohortPreferences(appId: string, cohortIds: string[]): Promise<ActionState> {
   if (!cohortIds.length || cohortIds.length > 3) return fail("Choose 2 or 3 cohorts.");
   const supabase = await createClient();
