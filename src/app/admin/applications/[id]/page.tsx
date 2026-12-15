@@ -231,6 +231,7 @@ export default async function AdminApplicationPage({
                 ["Shares with employers", app.share_with_employers ? "Yes" : "No", !!app.share_with_employers] as AnswerRow,
                 ["Acknowledgement", app.acknowledged_at ? `Certified ${formatDate(app.acknowledged_at)}` : "—", app.acknowledged_at ? true : null] as AnswerRow,
                 ["Assessment", app.exam_result ? app.exam_result : app.exam_invited_at ? `Invited ${formatDate(app.exam_invited_at)}${app.exam_self_reported_at ? " · applicant says complete" : ""}${app.exam_reminders_sent ? ` · ${app.exam_reminders_sent} reminder(s)` : ""}` : "—", null] as AnswerRow,
+                ["Employer application", app.employer_application_sent_at ? `Link sent ${formatDate(app.employer_application_sent_at)}${app.employer_application_self_reported_at ? " · applicant says complete" : ""}` : "—", null] as AnswerRow,
               ].map(([k, v, match]) => (
                 <div key={k}>
                   <dt className="text-xs font-bold uppercase tracking-wider text-ink/50">{k}</dt>

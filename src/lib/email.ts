@@ -120,7 +120,7 @@ export function renderEmail(template: EmailTemplate, ctx: EmailContext): Rendere
           hi,
           `Congratulations — you passed initial screening for the <strong>${esc(ctx.programName)}</strong>. The next step is a short online assessment on TestGorilla. Please complete it within 7 days.`,
           "<strong>Step 1.</strong> Take the assessment on TestGorilla, in one sitting in a quiet place.",
-          `<strong>Step 2.</strong> Sign in to your FoundryReady portal and click <strong>&ldquo;I&rsquo;ve completed the assessment&rdquo;</strong> on the Assessment tab, so admissions knows to look for your result.`,
+          `<strong>Step 2.</strong> Sign in to your FoundryReady portal and click <strong>&ldquo;I&rsquo;ve completed the TestGorilla assessment&rdquo;</strong> on the Assessment tab, so admissions knows to look for your result.`,
           ctx.examUrl ? `<span style="font-size:13px;color:#5a5a5a">Assessment link: <a href="${attr(ctx.examUrl)}" style="color:#8C1D40">${esc(ctx.examUrl)}</a><br/>Portal: <a href="${attr(examTab)}" style="color:#8C1D40">${esc(examTab)}</a></span>` : "",
           ...note,
         ].filter(Boolean),
@@ -137,7 +137,7 @@ export function renderEmail(template: EmailTemplate, ctx: EmailContext): Rendere
           hi,
           "A friendly reminder that your program assessment is still open. Completing it is required to move forward.",
           "<strong>Haven&rsquo;t taken it yet?</strong> Use the first button to open your assessment on TestGorilla.",
-          `<strong>Already finished?</strong> Sign in to your FoundryReady portal and click <strong>&ldquo;I&rsquo;ve completed the assessment&rdquo;</strong> on the Assessment tab so we can follow up on your result.`,
+          `<strong>Already finished?</strong> Sign in to your FoundryReady portal and click <strong>&ldquo;I&rsquo;ve completed the TestGorilla assessment&rdquo;</strong> on the Assessment tab so we can follow up on your result.`,
           ctx.examUrl ? `<span style="font-size:13px;color:#5a5a5a">Assessment link: <a href="${attr(ctx.examUrl)}" style="color:#8C1D40">${esc(ctx.examUrl)}</a><br/>Portal: <a href="${attr(examTab)}" style="color:#8C1D40">${esc(examTab)}</a></span>` : "",
         ].filter(Boolean),
         cta: { label: "Take the assessment", href: ctx.examUrl || examTab },
@@ -214,8 +214,8 @@ export function renderEmail(template: EmailTemplate, ctx: EmailContext): Rendere
         paragraphs: [
           hi,
           `Thank you for meeting with us. Your information for the <strong>${esc(ctx.programName)}</strong> has been verified and you passed initial screening. Please complete both of these within 7 days:`,
-          `<strong>1. The ${esc(employer)} application.</strong> This is a separate application with ${esc(employer)}.`,
-          `<strong>2. The TestGorilla assessment.</strong> Take it in one sitting in a quiet place. When you're done, sign in to your FoundryReady portal and click <strong>&ldquo;I&rsquo;ve completed the assessment&rdquo;</strong> on the Assessment tab.`,
+          `<strong>1. The ${esc(employer)} application.</strong> This is a separate application with ${esc(employer)}. When it's submitted, mark it complete on the Assessment tab of your FoundryReady portal.`,
+          `<strong>2. The TestGorilla assessment.</strong> Take it in one sitting in a quiet place. When you're done, sign in to your FoundryReady portal and click <strong>&ldquo;I&rsquo;ve completed the TestGorilla assessment&rdquo;</strong> on the Assessment tab.`,
           "Both links are also saved in your FoundryReady portal.",
           ...note,
           ctx.employerApplicationUrl
