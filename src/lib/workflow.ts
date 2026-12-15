@@ -194,7 +194,7 @@ export function screeningAction(a: ScreeningLinks, employer: string | null | und
   if (!a.verified_at && a.verification_invited_at && a.verification_url)
     return {
       title: "Schedule your verification call",
-      body: "Book a short video call so admissions can verify the information in your application. Have a photo ID and proof of education (diploma, GED certificate or transcript) ready.",
+      body: "Book a short video call so admissions can verify the information in your application. Have a photo ID and proof of work authorization (US passport, Green card, or other documents) ready. Refer to the email we sent you.",
       href: a.verification_url,
       cta: "Take action",
     };
