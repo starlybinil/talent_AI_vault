@@ -1,4 +1,5 @@
-import { Check, X } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
+import { ButtonLink } from "@/components/ui";
 import { STAGES, stageStates, type Status } from "@/lib/workflow";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +52,21 @@ export function StatusTracker({ status }: { status: Status }) {
         <span className="font-black text-ink">{STAGES[focusIndex].label}</span>
         <span className="block text-xs text-ink/50">{STAGES[focusIndex].description}</span>
       </p>
+    </div>
+  );
+}
+
+/** The applicant's screening step (e.g. schedule the verification call), shown under the tracker. Opens in a new tab. */
+export function ScreeningActionBox({ action }: { action: { title: string; body: string; href: string; cta: string } }) {
+  return (
+    <div className="mt-6 flex flex-col justify-between gap-4 rounded-2xl bg-mist p-5 sm:flex-row sm:items-center">
+      <div>
+        <p className="font-black text-ink">{action.title}</p>
+        <p className="text-sm text-ink/60">{action.body}</p>
+      </div>
+      <ButtonLink href={action.href} target="_blank" rel="noopener noreferrer" variant="gold" className="shrink-0">
+        {action.cta} <ArrowRight className="h-4 w-4" aria-hidden />
+      </ButtonLink>
     </div>
   );
 }

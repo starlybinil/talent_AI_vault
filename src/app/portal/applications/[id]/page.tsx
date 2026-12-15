@@ -10,7 +10,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Check, Download, ExternalLink, FileSignature, PartyPopper } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/session";
-import { StatusTracker } from "@/components/portal/StatusTracker";
+import { ScreeningActionBox, StatusTracker } from "@/components/portal/StatusTracker";
 import { Timeline, type TimelineEvent } from "@/components/portal/Timeline";
 import { CohortPicker } from "@/components/portal/CohortPicker";
 import { MarkExamComplete } from "@/components/portal/ExamActions";
@@ -36,6 +36,8 @@ import {
   isTrainee,
   PRE_ASSESSMENT_STATUSES,
   isScreeningHold,
+  screeningAction,
+  type ScreeningLinks,
   type Status,
 } from "@/lib/workflow";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
@@ -100,27 +102,10 @@ export default async function ApplicationPage({
   const cohortById = Object.fromEntries(((cohortsRes.data ?? []) as CohortAvailability[]).map((c) => [c.cohort_id, c]));
   const assigned = app.assigned_cohort_id ? cohortById[app.assigned_cohort_id] : null;
   const baseNext = applicantNextAction(status);
-  // Screening steps: book the verification call, then complete the employer's application.
-  const next =
-    status === "screening" && app.verified_at && app.employer_application_url
-      ? {
-          ...baseNext,
-          title: `Complete your ${program?.employer_partner ?? "employer"} application`,
-          body: `Your information has been verified. Please complete the ${program?.employer_partner ?? "employer"} application; admissions will then send your online assessment. Meanwhile, keep practicing in the Practice Lab.`,
-          href: app.employer_application_url as string,
-          cta: "Start the application",
-          external: true,
-        }
-      : status === "screening" && app.verification_invited_at && app.verification_url
-        ? {
-            ...baseNext,
-            title: "Schedule your verification call",
-            body: "Book a short video call so admissions can verify the information in your application. Have a photo ID and proof of education (diploma, GED certificate or transcript) ready.",
-            href: app.verification_url as string,
-            cta: "Schedule my call",
-            external: true,
-          }
-        : { ...baseNext, external: false };
+  // Screening: once admissions sends a link (verification call, or the employer application under the old flow),
+  // that is the applicant's next step, shown with the progress tracker even during the screening hold.
+  const screeningNext = screeningAction(app as ScreeningLinks, program?.employer_partner);
+  const next = screeningNext ? { ...baseNext, ...screeningNext, external: true } : { ...baseNext, external: false };
   // Every link admissions has sent, kept in the portal (not only in email) until the applicant reaches enrollment.
   const sentLinks: Array<{ key: string; title: string; body: string; href: string; cta: string; sentAt: string | null }> = [];
   if (LINK_STATUSES.includes(status)) {
@@ -254,7 +239,12 @@ export default async function ApplicationPage({
             </Badge>
           </div>
         </div>
-        {hold ? (
+        {hold && screeningNext ? (
+          <div className="p-6 sm:p-8">
+            <StatusTracker status={status} />
+            <ScreeningActionBox action={screeningNext} />
+          </div>
+        ) : hold ? (
           <div className="p-6 sm:p-8">
             <p className="font-black text-ink">Admissions is reviewing your application</p>
             <p className="mt-1 text-sm text-ink/60">
