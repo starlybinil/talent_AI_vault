@@ -96,7 +96,7 @@ test("admissions screens, invites, records a passing assessment and accepts", as
   await page.getByLabel(/application link/).fill("https://careers.example.com/apply");
   await page.getByLabel("TestGorilla link").fill("https://app.testgorilla.com/s/demo");
   page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: /^2\. Verified: send/ }).click();
+  await page.getByRole("button", { name: /^2\. Verified, send application links/ }).click();
   await page.getByRole("button", { name: /^(Yes, continue|Confirm)$/ }).click().catch(() => {});
   await page.waitForURL(/[?&]done=/);
   await expect(page.getByText("Assessment invited").first()).toBeVisible();

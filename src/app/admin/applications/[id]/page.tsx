@@ -43,8 +43,6 @@ type Screening = {
  * Workflow actions, in order: screening -> assessment -> acceptance -> enrollment (placement is handled by the
  * Enrollment decision block) -> confirmation. Only removal carries a note.
  */
-/** "TSMC-Arizona" → "TSMC" for compact button labels. */
-const employerShort = (employer: string | null) => (employer ?? "Employer").replace(/[\s-]+Arizona$/i, "").trim() || "Employer";
 
 function opsFor(status: Status, employer: string | null, applicantName: string, sc: Screening): Op[] {
   const ops: Op[] = [];
@@ -65,7 +63,7 @@ function opsFor(status: Status, employer: string | null, applicantName: string, 
       if (sc.invitedAt && !sc.verifiedAt) {
         ops.push({
           op: "verify_and_send_links",
-          label: `2. Verified: send ${employerShort(employer)} application & TestGorilla links`,
+          label: "2. Verified, send application links",
           confirm: `Confirm you've verified ${applicantName}'s information on the video call? They'll pass screening and get one email with both the ${employer ?? "employer"} application link and the TestGorilla assessment link. Both links also appear in their portal.`,
           link: { label: `${employer ?? "Employer"} application link`, value: sc.applicationUrl, placeholder: "https://…" },
           needsUrl: true,
