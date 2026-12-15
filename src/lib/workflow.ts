@@ -168,6 +168,39 @@ export function isScreeningHold(status: Status): boolean {
   return SCREENING_HOLD_STATUSES.includes(status);
 }
 
+/** The screening fields that decide the applicant's screening action. */
+export type ScreeningLinks = {
+  status: Status;
+  verification_invited_at: string | null;
+  verification_url: string | null;
+  verified_at: string | null;
+  employer_application_url: string | null;
+};
+
+/**
+ * The action an applicant in screening must take, once admissions has sent them a link: book the verification call
+ * (or, under the old three-step flow, complete the employer application). Null while admissions is still reviewing.
+ * Shown with the progress tracker on the portal home and the application page, even during the screening hold.
+ */
+export function screeningAction(a: ScreeningLinks, employer: string | null | undefined): { title: string; body: string; href: string; cta: string } | null {
+  if (!isScreeningHold(a.status)) return null;
+  if (a.verified_at && a.employer_application_url)
+    return {
+      title: `Complete your ${employer ?? "employer"} application`,
+      body: `Your information has been verified. Please complete the ${employer ?? "employer"} application; admissions will then send your online assessment.`,
+      href: a.employer_application_url,
+      cta: "Take action",
+    };
+  if (!a.verified_at && a.verification_invited_at && a.verification_url)
+    return {
+      title: "Schedule your verification call",
+      body: "Book a short video call so admissions can verify the information in your application. Have a photo ID and proof of education (diploma, GED certificate or transcript) ready.",
+      href: a.verification_url,
+      cta: "Take action",
+    };
+  return null;
+}
+
 /** Statuses that don't count toward an applicant's progress (closed applications). */
 const CLOSED_STATUSES: readonly Status[] = ["withdrawn", "not_selected", "exam_failed"];
 

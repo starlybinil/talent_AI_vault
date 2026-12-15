@@ -2,9 +2,9 @@ import Link from "next/link";
 import { ArrowRight, Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/session";
-import { StatusTracker } from "@/components/portal/StatusTracker";
+import { ScreeningActionBox, StatusTracker } from "@/components/portal/StatusTracker";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
-import { PRE_ASSESSMENT_STATUSES, STATUS_LABEL, STATUS_TONE, applicantNextAction, isScreeningHold, onScreeningHold, type Status } from "@/lib/workflow";
+import { PRE_ASSESSMENT_STATUSES, STATUS_LABEL, STATUS_TONE, applicantNextAction, isScreeningHold, onScreeningHold, screeningAction, type ScreeningLinks, type Status } from "@/lib/workflow";
 import { PracticePromo } from "@/components/practice/PracticePromo";
 import { FutureFabHeroesPromo } from "@/components/practice/FutureFabHeroesPromo";
 import { formatDate } from "@/lib/utils";
@@ -17,7 +17,7 @@ export default async function PortalHome() {
   const [{ data: apps }, { data: programs }] = await Promise.all([
     supabase
       .from("applications")
-      .select("id, status, submitted_at, programs(slug, name, short_name)")
+      .select("id, status, submitted_at, verification_invited_at, verification_url, verified_at, employer_application_url, programs(slug, name, short_name, employer_partner)")
       .eq("user_id", session.userId)
       .order("submitted_at", { ascending: false }),
     supabase.from("programs").select("slug, name, tagline, active").eq("active", true).order("sort"),
@@ -71,7 +71,9 @@ export default async function PortalHome() {
             const program = Array.isArray(a.programs) ? a.programs[0] : a.programs;
             const status = a.status as Status;
             const next = applicantNextAction(status);
-            if (isScreeningHold(status))
+            // Screening: once admissions sends a link, show the tracker with that step (e.g. schedule the call).
+            const screeningNext = screeningAction(a as ScreeningLinks, program?.employer_partner);
+            if (isScreeningHold(status) && !screeningNext)
               return (
                 <Card key={a.id} className="p-0">
                   <div className="flex flex-col gap-3 border-b border-ink/10 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -115,19 +117,23 @@ export default async function PortalHome() {
                 </div>
                 <div className="p-6">
                   <StatusTracker status={status} />
-                  <div className="mt-6 flex flex-col justify-between gap-4 rounded-2xl bg-mist p-5 sm:flex-row sm:items-center">
-                    <div>
-                      <p className="font-black text-ink">{next.title}</p>
-                      <p className="text-sm text-ink/60">{next.body}</p>
+                  {screeningNext ? (
+                    <ScreeningActionBox action={screeningNext} />
+                  ) : (
+                    <div className="mt-6 flex flex-col justify-between gap-4 rounded-2xl bg-mist p-5 sm:flex-row sm:items-center">
+                      <div>
+                        <p className="font-black text-ink">{next.title}</p>
+                        <p className="text-sm text-ink/60">{next.body}</p>
+                      </div>
+                      <ButtonLink
+                        href={next.href ?? `/portal/applications/${a.id}${next.tab ? `?tab=${next.tab}` : ""}`}
+                        variant={next.tab || next.href ? "gold" : "dark"}
+                        className="shrink-0"
+                      >
+                        {next.cta ?? (next.tab ? "Take action" : "View details")} <ArrowRight className="h-4 w-4" />
+                      </ButtonLink>
                     </div>
-                    <ButtonLink
-                      href={next.href ?? `/portal/applications/${a.id}${next.tab ? `?tab=${next.tab}` : ""}`}
-                      variant={next.tab || next.href ? "gold" : "dark"}
-                      className="shrink-0"
-                    >
-                      {next.cta ?? (next.tab ? "Take action" : "View details")} <ArrowRight className="h-4 w-4" />
-                    </ButtonLink>
-                  </div>
+                  )}
                 </div>
               </Card>
             );
