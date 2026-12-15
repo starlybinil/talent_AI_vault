@@ -204,6 +204,33 @@ export function renderEmail(template: EmailTemplate, ctx: EmailContext): Rendere
         secondary: { label: "View my application", href: portal(ctx.applicationId) },
       };
     }
+    case "verified_links": {
+      // Screening step 2: verified on the call, so admissions sends the employer application and the assessment together.
+      const employer = ctx.employerPartner ?? "our employer partner";
+      const examTab = `${portal(ctx.applicationId)}?tab=exam`;
+      return {
+        subject: `You're verified: complete your ${employer} application and TestGorilla assessment`,
+        heading: "You're verified: two links to complete",
+        paragraphs: [
+          hi,
+          `Thank you for meeting with us. Your information for the <strong>${esc(ctx.programName)}</strong> has been verified and you passed initial screening. Please complete both of these within 7 days:`,
+          `<strong>1. The ${esc(employer)} application.</strong> This is a separate application with ${esc(employer)}.`,
+          `<strong>2. The TestGorilla assessment.</strong> Take it in one sitting in a quiet place. When you're done, sign in to your FoundryReady portal and click <strong>&ldquo;I&rsquo;ve completed the assessment&rdquo;</strong> on the Assessment tab.`,
+          "Both links are also saved in your FoundryReady portal.",
+          ...note,
+          ctx.employerApplicationUrl
+            ? `<span style="font-size:13px;color:#5a5a5a">${esc(employer)} application: <a href="${attr(ctx.employerApplicationUrl)}" style="color:#8C1D40">${esc(ctx.employerApplicationUrl)}</a></span>`
+            : "",
+          ctx.examUrl
+            ? `<span style="font-size:13px;color:#5a5a5a">TestGorilla assessment: <a href="${attr(ctx.examUrl)}" style="color:#8C1D40">${esc(ctx.examUrl)}</a></span>`
+            : "",
+        ].filter(Boolean),
+        cta: ctx.employerApplicationUrl
+          ? { label: `1. Start the ${employer} application`, href: ctx.employerApplicationUrl }
+          : { label: "Open my portal", href: portal(ctx.applicationId) },
+        secondary: { label: "2. Take the TestGorilla assessment", href: ctx.examUrl || examTab },
+      };
+    }
     case "missed_session": {
       const day = ctx.sessionDate ? fd(ctx.sessionDate) : "today";
       return {
@@ -556,9 +583,9 @@ export type TemplateOverride = { subject: string; heading: string; body: string;
 export const EMAIL_TEMPLATE_INFO: Array<{ key: EmailTemplate; name: string; when: string; group: "Admissions" | "Enrollment & program" | "Accounts & messages" }> = [
   { key: "application_received", name: "Application received", when: "Right after an applicant submits", group: "Admissions" },
   { key: "verification_invite", name: "Verification call invite", when: "Screening step 1", group: "Admissions" },
-  { key: "employer_application", name: "Verified: employer application", when: "Screening step 2", group: "Admissions" },
+  { key: "verified_links", name: "Verified: employer application + assessment", when: "Screening step 2 (both links in one email)", group: "Admissions" },
   { key: "screening_passed", name: "Screening passed", when: "Screening passed without an assessment link", group: "Admissions" },
-  { key: "exam_invite", name: "Assessment invite", when: "Screening step 3 / assessment sent", group: "Admissions" },
+  { key: "exam_invite", name: "Assessment invite", when: "Assessment sent on its own (re-invite)", group: "Admissions" },
   { key: "exam_reminder", name: "Assessment reminder", when: "Manual or automatic reminder", group: "Admissions" },
   { key: "exam_passed", name: "Assessment passed", when: "Admissions records a pass", group: "Admissions" },
   { key: "exam_failed", name: "Assessment not passed", when: "Admissions records a fail", group: "Admissions" },

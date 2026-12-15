@@ -51,6 +51,9 @@ const TABS = [
   { key: "details", label: "My application" },
 ] as const;
 
+/** Statuses where the links admissions sent (verification call, employer application, assessment) are still useful. */
+const LINK_STATUSES: readonly Status[] = ["submitted", "screening", "screening_passed", "exam_invited", "exam_passed"];
+
 /** The only sections open while the application is in screening. */
 const HOLD_TABS: ReadonlyArray<(typeof TABS)[number]["key"]> = ["details", "messages"];
 
@@ -118,6 +121,37 @@ export default async function ApplicationPage({
             external: true,
           }
         : { ...baseNext, external: false };
+  // Every link admissions has sent, kept in the portal (not only in email) until the applicant reaches enrollment.
+  const sentLinks: Array<{ key: string; title: string; body: string; href: string; cta: string; sentAt: string | null }> = [];
+  if (LINK_STATUSES.includes(status)) {
+    if (app.verification_url && app.verification_invited_at && !app.verified_at)
+      sentLinks.push({
+        key: "verification",
+        title: "Schedule your verification call",
+        body: "Book a short video call so admissions can verify your information. Have a photo ID and proof of education ready.",
+        href: app.verification_url,
+        cta: "Schedule my call",
+        sentAt: app.verification_invited_at,
+      });
+    if (app.employer_application_url && app.employer_application_sent_at)
+      sentLinks.push({
+        key: "employer",
+        title: `${program?.employer_partner ?? "Employer"} application`,
+        body: `A separate application with ${program?.employer_partner ?? "the employer partner"}. Please complete it.`,
+        href: app.employer_application_url,
+        cta: "Open the application",
+        sentAt: app.employer_application_sent_at,
+      });
+    if (app.exam_url && status === "exam_invited")
+      sentLinks.push({
+        key: "assessment",
+        title: "TestGorilla assessment",
+        body: "Take it in one sitting in a quiet place, then mark it complete on the Assessment tab.",
+        href: app.exam_url,
+        cta: "Open my assessment",
+        sentAt: app.exam_invited_at,
+      });
+  }
   // Why they weren't selected: shown here (signed in) and never in email.
   const decisionReason =
     status === "not_selected" ? [...((events ?? []) as Array<{ to_status: string; note: string | null }>)].reverse().find((e) => e.to_status === "not_selected")?.note ?? null : null;
@@ -237,6 +271,25 @@ export default async function ApplicationPage({
           </div>
         )}
       </Card>
+
+      {sentLinks.length > 0 && (
+        <Card className="mt-6 border-gold bg-gold/10">
+          <p className="text-xs font-bold uppercase tracking-widest text-maroon">Your links from admissions</p>
+          <p className="mt-1 text-sm text-ink/70">The same links we emailed you, saved here so you can always find them.</p>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {sentLinks.map((l) => (
+              <li key={l.key} className="flex flex-col rounded-2xl border border-ink/10 bg-white p-4">
+                <p className="font-black text-ink">{l.title}</p>
+                <p className="mt-1 flex-1 text-sm text-ink/60">{l.body}</p>
+                {l.sentAt && <p className="mt-2 text-xs text-ink/50">Sent {formatDate(l.sentAt)}</p>}
+                <a href={l.href} target="_blank" rel="noopener noreferrer" className={buttonClass("gold", "sm", "mt-3 self-start")}>
+                  {l.cta} <ExternalLink className="h-4 w-4" aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {checkinOpen && !checkinOpen.checked_in && (
         <Card className="mt-6 border-emerald-300 bg-emerald-50/60">

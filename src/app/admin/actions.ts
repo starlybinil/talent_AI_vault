@@ -23,7 +23,7 @@ import { removePaths, removeUserFiles } from "@/lib/user-files";
 export type AdminOp =
   | "start_screening"
   | "verification_invite"
-  | "verify_and_send_application"
+  | "verify_and_send_links"
   | "pass_and_invite"
   | "send_invite"
   | "send_reminder"
@@ -73,27 +73,41 @@ async function runOp(
     case "start_screening":
       error = await transition("screening");
       break;
-    // Screening step 1: invite to a video call to verify information. Step 2: verified, send the employer application.
-    case "verification_invite":
-    case "verify_and_send_application": {
-      const isInvite = op === "verification_invite";
-      if (!isInvite) {
-        const { data } = await supabase.from("applications").select("verification_invited_at").eq("id", appId).maybeSingle();
-        if (!data?.verification_invited_at) return "Send the verification call invite (step 1) first.";
-      }
-      const url =
-        extra.stepUrl?.trim() ||
-        (await programLink(supabase, appId, isInvite ? "verification_scheduling_url" : "employer_application_url"));
-      if (!url) return isInvite ? "Add a scheduling link (or a default one on the program)." : "Add the employer application link (or a default one on the program).";
-      ({ error } = await supabase.rpc("admin_screening_step", { p_app: appId, p_step: isInvite ? "verification_invite" : "verified", p_url: url }));
-      if (!error) await notifyTemplate(supabase, appId, isInvite ? "verification_invite" : "employer_application", note ? { note } : {});
+    // Screening step 1: invite to a video call to verify information.
+    case "verification_invite": {
+      const url = extra.stepUrl?.trim() || (await programLink(supabase, appId, "verification_scheduling_url"));
+      if (!url) return "Add a scheduling link (or a default one on the program).";
+      ({ error } = await supabase.rpc("admin_screening_step", { p_app: appId, p_step: "verification_invite", p_url: url }));
+      if (!error) await notifyTemplate(supabase, appId, "verification_invite", note ? { note } : {});
+      break;
+    }
+    // Screening step 2: verified on the call. Pass screening and send the employer application and the TestGorilla
+    // assessment together, in one email.
+    case "verify_and_send_links": {
+      const { data } = await supabase.from("applications").select("status, verification_invited_at").eq("id", appId).maybeSingle();
+      if (!data?.verification_invited_at) return "Send the verification call invite (step 1) first.";
+      if (data.status !== "submitted" && data.status !== "screening") return "This applicant is already past screening.";
+      const appUrl = extra.stepUrl?.trim() || (await programLink(supabase, appId, "employer_application_url"));
+      if (!appUrl) return "Add the employer application link (or a default one on the program).";
+      const examUrl = extra.examUrl?.trim() || (await defaultExamUrl(supabase, appId));
+      if (!examUrl) return "Add the TestGorilla link (or a default one on the program).";
+      if (!/^https:\/\//i.test(appUrl) || !/^https:\/\//i.test(examUrl)) return "Both links must start with https://";
+      ({ error } = await supabase.rpc("admin_screening_step", { p_app: appId, p_step: "verified", p_url: appUrl }));
+      if (!error) error = await transition("screening_passed");
+      if (!error)
+        ({ error } = await supabase.rpc("admin_send_exam_invite", {
+          p_app: appId,
+          p_url: examUrl,
+          p_note: note ?? "Verified. Employer application and TestGorilla assessment links sent",
+        }));
+      if (!error) await notifyTemplate(supabase, appId, "verified_links", note ? { note } : {});
       break;
     }
     case "pass_and_invite":
     case "send_invite": {
       if (op === "pass_and_invite") {
         const { data } = await supabase.from("applications").select("status, verified_at").eq("id", appId).maybeSingle();
-        if (!data?.verified_at) return "Verify the applicant's information (screening steps 1 and 2) before passing screening.";
+        if (!data?.verified_at) return "Use step 2 (verified: send both links) to pass screening.";
         if (data?.status === "submitted") error = await transition("screening");
         if (!error) error = await transition("screening_passed");
         if (error) break;
@@ -310,7 +324,7 @@ export async function bulkAct(_prev: ActionState, formData: FormData): Promise<A
   const ids = formData.getAll("ids").map(String).filter(Boolean);
   const op = String(formData.get("op") || "") as AdminOp;
   // "Not selected" needs a per-applicant reason, so it's done from the application page.
-  const allowed: AdminOp[] = ["verification_invite", "verify_and_send_application", "pass_and_invite", "send_invite", "send_reminder", "cohort_reminder", "accept", "confirm"];
+  const allowed: AdminOp[] = ["verification_invite", "verify_and_send_links", "pass_and_invite", "send_invite", "send_reminder", "cohort_reminder", "accept", "confirm"];
   if (!allowed.includes(op)) return fail("Choose a bulk action.");
   if (!ids.length) return fail("Select at least one application.");
   const supabase = await createClient();
