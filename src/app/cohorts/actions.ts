@@ -298,3 +298,22 @@ export async function copyModules(_prev: ActionState, formData: FormData): Promi
       : "Those cohorts already have all of these modules.",
   );
 }
+
+/** Reply to a trainee (emailed to them) or leave an internal note, from the cohort manager's student page. */
+export async function messageTrainee(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const session = await getSession();
+  if (!session || !can(session.roles, "cohorts.track")) return fail("You don't have access to do that.");
+  const cohortId = String(formData.get("cohort_id") || "");
+  const appId = String(formData.get("application_id") || "");
+  const body = String(formData.get("body") || "").trim();
+  const internal = formData.get("internal") === "on";
+  if (!body) return fail("Write a message first.");
+  if (body.length > 5000) return fail("Keep messages under 5,000 characters.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("messages").insert({ application_id: appId, sender_id: session.userId, body, internal });
+  if (error) return fail(error.code === "42501" ? "You can only message trainees in cohorts you manage." : errorMessage(error));
+  if (!internal) await notifyTemplate(supabase, appId, "new_message", { messagePreview: body });
+  revalidatePath(`/cohorts/${cohortId}/students/${appId}`);
+  revalidatePath(`/admin/applications/${appId}`);
+  return ok(internal ? "Internal note saved." : "Message sent and the trainee was notified by email.");
+}

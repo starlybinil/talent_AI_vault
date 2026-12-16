@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Mail, Phone } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/session";
-import { emailStudents } from "@/app/cohorts/actions";
+import { emailStudents, messageTrainee } from "@/app/cohorts/actions";
+import { MessageThread, type Message } from "@/components/portal/MessageThread";
 import { ActionForm, SubmitButton } from "@/components/ui/forms";
 import { Card, Input, Label, PageHeader, Textarea } from "@/components/ui";
 import { AtRiskBadge, Pct } from "@/components/tracking/Metric";
@@ -19,18 +20,19 @@ const DOT: Record<AttendanceStatus, string> = { present: "bg-emerald-500", late:
 
 export default async function StudentProgress({ params }: { params: Promise<{ id: string; appId: string }> }) {
   const { id, appId } = await params;
-  await requirePermission("cohorts.track", `/cohorts/${id}/students/${appId}`);
+  const session = await requirePermission("cohorts.track", `/cohorts/${id}/students/${appId}`);
   const supabase = await createClient();
   const cohort = await trackedCohort(supabase, id);
-  const { data: app } = await supabase.from("applications").select("id, first_name, last_name, email, phone, status, assigned_cohort_id").eq("id", appId).maybeSingle();
+  const { data: app } = await supabase.from("applications").select("id, user_id, first_name, last_name, email, phone, status, assigned_cohort_id").eq("id", appId).maybeSingle();
   if (!cohort || !app || app.assigned_cohort_id !== id) notFound();
   const today = todayInArizona();
-  const [stats, { data: modules }, { data: grades }, { data: sessions }, { data: marks }] = await Promise.all([
+  const [stats, { data: modules }, { data: grades }, { data: sessions }, { data: marks }, { data: messages }] = await Promise.all([
     statsByStudent(supabase, [id]),
     supabase.from("cohort_modules").select("id, name").eq("cohort_id", id).order("sort").order("created_at"),
     supabase.from("module_grades").select("module_id, score").eq("application_id", appId),
     supabase.from("cohort_sessions").select("id, session_date, canceled").eq("cohort_id", id).order("session_date"),
     supabase.from("session_attendance").select("session_id, status, minutes_after_open, checked_in_at, flag").eq("application_id", appId),
+    supabase.from("messages").select("id, body, internal, created_at, sender_id").eq("application_id", appId).order("created_at"),
   ]);
   const s = stats.get(appId);
   const score = new Map((grades ?? []).map((g) => [g.module_id, Number(g.score)]));
@@ -134,6 +136,33 @@ export default async function StudentProgress({ params }: { params: Promise<{ id
 
       <Card className="mt-6">
         <LatenessTrend marks={dayMarks} today={today} />
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="font-black">Messages & internal notes</h2>
+        <p className="mt-1 text-xs text-ink/60">The same conversation {app.first_name} sees in their portal (internal notes are hidden from them). Admissions sees it too.</p>
+        <div className="mt-4">
+          <MessageThread
+            viewerId={session.userId}
+            messages={((messages ?? []) as Message[]).map((m) => ({
+              ...m,
+              sender_name: m.sender_id === app.user_id ? app.first_name : m.sender_id === session.userId ? "You" : "Staff",
+            }))}
+          />
+        </div>
+        <ActionForm action={messageTrainee} resetOnSuccess className="mt-5 grid gap-3">
+          <input type="hidden" name="cohort_id" value={id} />
+          <input type="hidden" name="application_id" value={appId} />
+          <Textarea name="body" required maxLength={5000} placeholder="Leave an internal note, or untick the box below to reply to the trainee…" aria-label="Message" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input type="checkbox" name="internal" defaultChecked className="h-4 w-4 accent-maroon" /> Internal note (trainee can&apos;t see). Untick to reply to {app.first_name} by email.
+            </label>
+            <SubmitButton size="sm" variant="dark" pendingText="Saving…">
+              Save
+            </SubmitButton>
+          </div>
+        </ActionForm>
       </Card>
 
       <Card className="mt-6">
