@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { answerRows, eligibilityFlags, type AnswerRow } from "@/lib/application-questions";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, Download, FileText, X } from "lucide-react";
+import { ArrowLeft, Check, Download, FileText, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/session";
 import { can } from "@/lib/rbac";
-import { adminAct, adminMessage } from "@/app/admin/actions";
+import { adminAct, adminMessage, deleteMessage } from "@/app/admin/actions";
 import { Timeline, type TimelineEvent } from "@/components/portal/Timeline";
 import { StatusTracker } from "@/components/portal/StatusTracker";
 import { MessageThread, type Message } from "@/components/portal/MessageThread";
@@ -133,6 +133,7 @@ export default async function AdminApplicationPage({
   const { done } = await searchParams;
   const session = await requirePermission("admissions.read", `/admin/applications/${id}`);
   const canManage = can(session.roles, "admissions.manage");
+  const canDeleteMessages = session.roles.includes("program_admin");
   const supabase = await createClient();
 
   const { data: app } = await supabase.from("applications").select("*, programs(id, name, short_name, default_exam_url, employer_partner, verification_scheduling_url, employer_application_url)").eq("id", id).maybeSingle();
@@ -353,18 +354,38 @@ export default async function AdminApplicationPage({
               <MessageThread
                 viewerId={session.userId}
                 messages={((messages ?? []) as Message[]).map((m) => ({ ...m, sender_name: nameOf(m.sender_id) }))}
+                actions={(m) =>
+                  canDeleteMessages && m.sender_id !== app.user_id ? (
+                    <ActionForm
+                      action={deleteMessage}
+                      confirm={
+                        m.internal
+                          ? "Delete this internal note?"
+                          : "Delete this message? The applicant will no longer see it in their portal (any email already sent can't be recalled)."
+                      }
+                      className="mt-2 text-right"
+                    >
+                      <input type="hidden" name="message_id" value={m.id} />
+                      <input type="hidden" name="application_id" value={app.id} />
+                      <SubmitButton size="sm" variant="ghost" className="h-7 px-2 text-xs opacity-70 hover:opacity-100" pendingText="Deleting…">
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden /> Delete
+                      </SubmitButton>
+                    </ActionForm>
+                  ) : null
+                }
               />
             </div>
             {canManage && (
               <ActionForm action={adminMessage} resetOnSuccess className="mt-5 grid gap-3">
                 <input type="hidden" name="application_id" value={app.id} />
-                <Textarea name="body" required placeholder="Write to the applicant, or leave an internal note…" aria-label="Message" />
+                <Textarea name="body" required placeholder="Leave an internal note, or untick the box below to message the applicant…" aria-label="Message" />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <label className="flex items-center gap-2 text-sm font-bold">
-                    <input type="checkbox" name="internal" className="h-4 w-4 accent-maroon" /> Internal note (applicant can&apos;t see)
+                    <input type="checkbox" name="internal" defaultChecked className="h-4 w-4 accent-maroon" /> Internal note (applicant can&apos;t see). Untick to send to the applicant
+                    by email.
                   </label>
-                  <SubmitButton size="sm" variant="dark" pendingText="Sending…">
-                    Send
+                  <SubmitButton size="sm" variant="dark" pendingText="Saving…">
+                    Save
                   </SubmitButton>
                 </div>
               </ActionForm>

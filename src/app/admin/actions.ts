@@ -377,6 +377,24 @@ export async function adminMessage(_prev: ActionState, formData: FormData): Prom
   return ok(internal ? "Internal note saved." : "Message sent and applicant notified by email.");
 }
 
+/** Delete a staff message or internal note on an application (program admins; the applicant's own messages stay). */
+export async function deleteMessage(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    await assertPermission("admissions.manage");
+  } catch (e) {
+    return fail(errorMessage(e));
+  }
+  const id = String(formData.get("message_id") || "");
+  const appId = String(formData.get("application_id") || "");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("messages").delete().eq("id", id).eq("application_id", appId).select("id, internal");
+  if (error) return fail(errorMessage(error));
+  if (!data?.length) return fail("That message can't be deleted (messages written by the applicant are kept).");
+  await audit(supabase, "message.delete", "application", appId, { internal: data[0].internal });
+  revalidatePath(`/admin/applications/${appId}`);
+  return ok(data[0].internal ? "Internal note deleted." : "Message deleted. The applicant no longer sees it.");
+}
+
 // ---------------------------------------------------------------------------
 // Cohorts
 // ---------------------------------------------------------------------------
