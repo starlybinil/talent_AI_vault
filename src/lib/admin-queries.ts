@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { searchFilters } from "@/lib/search";
 import { STATUSES } from "@/lib/workflow";
 import { EDUCATION_LEVELS, VISA_OPTIONS } from "@/lib/validation";
 
@@ -32,7 +33,7 @@ export function queueQuery(supabase: SupabaseClient, f: QueueFilters, select = Q
   if (f.education && (EDUCATION_LEVELS as readonly string[]).includes(f.education)) q = q.eq("highest_education", f.education);
   if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) q = q.gte("submitted_at", f.from);
   if (f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to)) q = q.lte("submitted_at", `${f.to}T23:59:59`);
-  const term = (f.q ?? "").replace(/[^\p{L}\p{N}@.\-_ ]/gu, "").trim();
-  if (term) q = q.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
+  // Each word may match a different column, so first and last name can be typed together.
+  for (const filter of searchFilters(f.q, ["first_name", "last_name", "email", "phone"])) q = q.or(filter);
   return q;
 }
